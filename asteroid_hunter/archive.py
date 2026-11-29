@@ -14,6 +14,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -35,7 +37,17 @@ def query_ztf(ra: float, dec: float, jd_start: float, jd_end: float, filtercode:
     """Science-image metadata rows covering (ra, dec) between two Julian dates."""
     where = f"obsjd>{jd_start} AND obsjd<{jd_end} AND filtercode='{filtercode}'"
     q = urllib.parse.urlencode({"POS": f"{ra},{dec}", "ct": "csv", "WHERE": where})
-    rows = list(csv.DictReader(io.StringIO(_get(f"{IRSA_SEARCH}?{q}").decode())))
+    for attempt in range(4):
+        text = _get(f"{IRSA_SEARCH}?{q}").decode()
+        # On failure IRSA answers with a VOTable error document instead of CSV.
+        if not text.lstrip().startswith("<"):
+            break
+        m = re.search(r'QUERY_STATUS" value="ERROR">(.*?)</INFO>', text, re.S)
+        msg = m.group(1).strip() if m else text[:300]
+        if attempt == 3:
+            raise RuntimeError(f"IRSA ZTF search failed: {msg}")
+        time.sleep(5 * 2**attempt)
+    rows = list(csv.DictReader(io.StringIO(text)))
     return sorted(rows, key=lambda r: float(r["obsjd"]))
 
 
