@@ -1,3 +1,5 @@
+"""Tests for synthetic data, detection, vetting, evaluation and reporting."""
+
 import numpy as np
 
 from asteroid_hunter.detect import Candidate, search, trajectory_nms, velocity_grid
